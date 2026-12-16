@@ -24,6 +24,8 @@ REQUIRED_FIELDS = (
     "staff_id", "lastname", "firstname", "unit_id", "unit_name",
     "job_title", "education", "email", "hire_date", "updated_at",
 )
+OPTIONAL_FIELDS = ("ext_phone", "room")
+ALL_FIELDS = REQUIRED_FIELDS + OPTIONAL_FIELDS
 PLACEHOLDERS = {"-", "0", "мэдээлэл байхгүй"}
 JOB_TITLES = {
     "Профессор", "Дэд профессор", "Ахлах багш", "Багш", "Туслах багш",
@@ -88,10 +90,15 @@ def check_uniqueness(rows):
 def check_completeness(rows):
     found = []
     for n, row in rows:
-        for field in REQUIRED_FIELDS:
-            value = _value(row, field)
+        for field in ALL_FIELDS:
+            raw_value = _raw_value(row, field)
+            value = raw_value.strip()
+            if field in OPTIONAL_FIELDS and not raw_value:
+                continue
             if not value:
-                found.append((n, f"C1 {field} хоосон"))
+                code = "C1" if field in REQUIRED_FIELDS else "C2"
+                label = "хоосон" if code == "C1" else "зөвхөн зай"
+                found.append((n, f"{code} {field} {label}"))
             elif value.casefold() in PLACEHOLDERS:
                 found.append((n, f"C2 {field} орлуулагч утга"))
     return found
@@ -134,12 +141,12 @@ def check_validity(rows):
 # ------------------------------------------------------------------ Consistency
 def check_consistency(rows):
     found = []
-    cyrillic_name = re.compile(r"[А-Яа-яЁё-]+")
+    cyrillic_name = re.compile(r"[А-Яа-яЁёӨөҮү-]+")
     for n, row in rows:
         for field in ("lastname", "firstname"):
             if _has_value(row, field):
                 value = row.get(field) or ""
-                if not cyrillic_name.fullmatch(value):
+                if not cyrillic_name.fullmatch(value.strip()):
                     found.append((n, f"S1 {field} зөвхөн кирилл/зураас"))
                 if value != value.strip() or re.search(r"\s{2,}", value):
                     found.append((n, f"S2 {field} илүү зайтай"))

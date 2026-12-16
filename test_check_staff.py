@@ -68,8 +68,27 @@ def test_completeness_finds_blank_and_placeholder_required_values():
     assert codes(check_completeness(rows)) == {"C1", "C2"}
 
 
+def test_completeness_flags_optional_placeholders_and_whitespace():
+    rows = rows_of(
+        row(ext_phone="-"),
+        row(room="0"),
+        row(ext_phone="мэдээлэл байхгүй"),
+        row(room=" "),
+    )
+    assert check_completeness(rows) == [
+        (2, "C2 ext_phone орлуулагч утга"),
+        (3, "C2 room орлуулагч утга"),
+        (4, "C2 ext_phone орлуулагч утга"),
+        (5, "C2 room зөвхөн зай"),
+    ]
+
+
 def test_completeness_accepts_all_populated_required_fields():
     assert check_completeness(rows_of(row())) == []
+
+
+def test_completeness_accepts_empty_optional_fields():
+    assert check_completeness(rows_of(row(ext_phone="", room=""))) == []
 
 
 def test_validity_finds_bad_email_phone_room_and_future_hire_date():
@@ -100,9 +119,21 @@ def test_consistency_requires_exact_controlled_category_spelling():
     assert codes(check_consistency(rows_of(row(job_title="Багш ")))) == {"S3"}
 
 
+def test_consistency_attributes_name_whitespace_only_to_spacing_rule():
+    assert codes(check_consistency(rows_of(row(lastname=" Бат")))) == {"S2"}
+
+
 def test_consistency_accepts_cyrillic_hyphenated_name_and_categories():
     valid = row(lastname="Бат-Эрдэнэ", job_title="Ахлах багш", education="Доктор")
     assert check_consistency(rows_of(valid)) == []
+
+
+def test_consistency_accepts_mongolian_o_and_u_characters():
+    rows = rows_of(
+        row(lastname="Пүрэв", firstname="Сүх"),
+        row(lastname="Өгөө", firstname="Үүр"),
+    )
+    assert check_consistency(rows) == []
 
 
 def test_accuracy_finds_unknown_unit_and_mismatched_unit_name():
